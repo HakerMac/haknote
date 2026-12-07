@@ -11,6 +11,14 @@
       } catch (e) { ok([]); }
     });
   }
+  function pics() {
+    return new Promise(function (ok) {
+      try {
+        var r = indexedDB.open('uzelok'); r.onupgradeneeded = function () { r.transaction.abort(); }; r.onerror = function () { ok({}); };
+        r.onsuccess = function () { try { var o = {}, q = r.result.transaction('photos').objectStore('photos').openCursor(); q.onerror = function () { ok(o); }; q.onsuccess = function () { var c = q.result; if (!c) return ok(o); var u = new Uint8Array(c.value.buf), s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); o[c.key] = btoa(s); c.continue(); }; } catch (e) { ok({}); } };
+      } catch (e) { ok({}); }
+    });
+  }
   window.rescue = function () {
     if (shown) return; shown = true;
     idb().then(function (a) {
@@ -22,8 +30,10 @@
       d.querySelector('p').textContent = 'Нашёл записей в телефоне: ' + Object.keys(m).length + '. Сохрани копию в «Файлы», прежде чем что-то менять.';
       d.querySelector('textarea').value = txt;
       var B = d.querySelectorAll('button');
+      var full = txt; B[0].disabled = true; B[0].textContent = 'Собираю копию с фото…';
+      pics().then(function (p) { full = JSON.stringify({ app: 'haknote', version: 1, items: Object.keys(m).map(function (k) { return m[k]; }), photos: p }); }).catch(function () {}).then(function () { B[0].disabled = false; B[0].textContent = 'Сохранить копию'; });
       B[0].onclick = function () {
-        var f = new File([txt], 'haknote-rescue.json', { type: 'application/json' });
+        var f = new File([full], 'haknote-rescue.json', { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function () {});
         else { var l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = f.name; l.click(); }
       };

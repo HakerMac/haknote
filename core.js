@@ -43,7 +43,7 @@
   // Следующая дата после выполнения. Здоровье считается от дня, когда сделал.
   function nextDate(it, today) {
     if (it.type === 'health') return step(today, it.repeat);
-    let d = it.date;
+    let d = it.base || it.date;
     do d = step(d, it.repeat, it.rday); while (d <= today);
     return d;
   }
@@ -51,13 +51,13 @@
     if (!it.date || day < it.date) return false;
     if (day === it.date) return true;
     if (!it.repeat || it.type === 'health') return false;
-    const r = it.repeat;
+    const r = it.repeat, from = it.base || it.date;
     if (r === 'wd') return ![0, 6].includes(toD(day).getDay());
     const n = +r.slice(1);
-    if (r[0] === 'd') return diff(day, it.date) % n === 0;
-    const [y, m] = it.date.split('-').map(Number), [Y, M] = day.split('-').map(Number);
+    if (r[0] === 'd') return diff(day, from) % n === 0;
+    const [y, m] = from.split('-').map(Number), [Y, M] = day.split('-').map(Number);
     const k = (Y - y) * 12 + M - m;
-    return k % n === 0 && addMonths(it.date, k, it.rday) === day;
+    return k % n === 0 && addMonths(from, k, it.rday) === day;
   }
 
   // «завтра в 15:00 стоматолог» -> {title, date, time, repeat, urgent}
@@ -143,18 +143,21 @@
   }
 
   const okDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(toD(s)) === s ? s : null;
+  const okPh = s => typeof s === 'string' && /^[a-z0-9]{6,40}$/.test(s);
   function normalize(x) {
     if (!x || typeof x.id !== 'string' || !x.id || !Number.isFinite(x.updatedAt)) return null;
     if (x.purged) return { id: x.id, purged: true, updatedAt: x.updatedAt };
     if (!TYPES.includes(x.type)) return null;
     const o = { ...x };
     for (const k of ['title', 'body', 'why', 'folder']) o[k] = x[k] == null ? '' : String(x[k]);
-    o.date = okDate(x.date); o.wake = okDate(x.wake);
+    o.date = okDate(x.date); o.wake = okDate(x.wake); o.base = okDate(x.base);
     o.time = /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time || '') ? x.time : null;
     o.repeat = REP[x.repeat] ? x.repeat : null;
     o.log = Array.isArray(x.log) ? x.log.filter(okDate) : [];
     o.list = ['urgent', 'important', 'later'].includes(x.list) ? x.list : 'important';
     o.hk = ['note', 'past'].includes(x.hk) ? x.hk : 'todo';
+    o.photos = Array.isArray(x.photos) ? [...new Set(x.photos.filter(okPh))] : [];
+    o.when = okDate(x.when); o.in = typeof x.in === 'string' ? x.in : ''; o.dir = !!x.dir;
     o.lead = Number.isFinite(x.lead) ? x.lead : 7;
     return o;
   }
@@ -172,12 +175,12 @@
     const j = JSON.parse(text);
     if (!['haknote', 'uzelok'].includes(j.app) || !Array.isArray(j.items)) throw new Error('Это не копия HakNote');
     if (j.items.some(x => !normalize(x))) throw new Error('В копии есть повреждённые записи');
-    return j.items;
+    return Object.assign(j.items, { photos: j.photos && typeof j.photos === 'object' ? j.photos : {} });
   }
   const pack = items => JSON.stringify({ app: 'haknote', version: 1, items: [...items].sort((a, b) => a.id < b.id ? -1 : 1) }, null, 1);
 
   function asText(items) {
-    const L = [...items].filter(x => !x.purged && !x.deletedAt), out = ['HakNote: все записи', ''];
+    const all = [...items].filter(x => !x.purged && !x.deletedAt), L = all.filter(x => !x.dir), dirs = new Map(all.filter(x => x.dir).map(x => [x.id, x.title])), out = ['HakNote: все записи', ''];
     const sec = (name, f) => {
       const a = L.filter(f); if (!a.length) return;
       out.push('=== ' + name + ' ===', '');
@@ -188,7 +191,10 @@
         if (x.wake) out.push('Вернуться: ' + x.wake);
         if (x.why) out.push((x.hk === 'note' || x.hk === 'past' ? 'Коротко: ' : 'Зачем и для кого: ') + x.why);
         if (x.folder) out.push('Папка: ' + x.folder);
+        if (dirs.has(x.in)) out.push('Папка: ' + dirs.get(x.in));
+        if (x.when) out.push('Когда было: ' + x.when);
         if (x.body) out.push(x.body);
+        if (x.photos?.length) out.push('Фото: ' + x.photos.length);
         if (x.type === 'health' && x.log.length) out.push('Уже делал: ' + x.log.join(', '));
         out.push('');
       }
@@ -219,6 +225,6 @@
     const enc = new TextEncoder(); // строки не длиннее 75 байт
     return L.map(l => { let o = '', n = 0; for (const c of l) { const b = enc.encode(c).length; if (n + b > 74) { o += '\r\n '; n = 1; } o += c; n += b; } return o; }).join('\r\n') + '\r\n';
   }
-  G.C = { ymd, toD, addDays, addMonths, diff, plural, MON, MONS, MONN, DOW, DOWS, REP, dateText, span, step, nextDate, occursOn, parseQuick, normalize, merge, readBackup, pack, asText, ics, p2 };
+  G.C = { okPh, ymd, toD, addDays, addMonths, diff, plural, MON, MONS, MONN, DOW, DOWS, REP, dateText, span, step, nextDate, occursOn, parseQuick, normalize, merge, readBackup, pack, asText, ics, p2 };
   if (typeof module !== 'undefined') module.exports = G.C;
 })(typeof window !== 'undefined' ? window : globalThis);

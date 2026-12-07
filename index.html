@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>HakNote</title>
 <meta name="description" content="Дела, календарь, заметки и здоровье в одном месте">
 <meta name="theme-color" content="#0E1C22">
@@ -23,6 +23,8 @@
 <nav id="tabs" aria-label="Разделы"></nav>
 <div id="sheet" hidden></div>
 <input id="pick" type="file" accept=".json,application/json" hidden aria-label="Файл копии">
+<input id="photo" type="file" accept="image/*" multiple hidden aria-label="Фото">
+<div id="viewer" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="rescue.js"></script>
 <script src="core.js"></script>

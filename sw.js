@@ -1,5 +1,5 @@
 // При каждом изменении файлов увеличивай номер, тогда приложение предложит обновиться.
-const V = 'haknote-3';
+const V = 'haknote-7';
 const FILES = ['./', 'index.html', 'styles.css', 'rescue.js', 'core.js', 'store.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^(uzelok|haknote)-/.test(x) && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
