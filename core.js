@@ -154,6 +154,7 @@
     o.repeat = REP[x.repeat] ? x.repeat : null;
     o.log = Array.isArray(x.log) ? x.log.filter(okDate) : [];
     o.list = ['urgent', 'important', 'later'].includes(x.list) ? x.list : 'important';
+    o.hk = ['note', 'past'].includes(x.hk) ? x.hk : 'todo';
     o.lead = Number.isFinite(x.lead) ? x.lead : 7;
     return o;
   }
@@ -185,7 +186,7 @@
         const w = [x.date, x.time, x.repeat && REP[x.repeat]].filter(Boolean).join(', ');
         if (w) out.push('Когда: ' + w);
         if (x.wake) out.push('Вернуться: ' + x.wake);
-        if (x.why) out.push('Зачем и для кого: ' + x.why);
+        if (x.why) out.push((x.hk === 'note' || x.hk === 'past' ? 'Коротко: ' : 'Зачем и для кого: ') + x.why);
         if (x.folder) out.push('Папка: ' + x.folder);
         if (x.body) out.push(x.body);
         if (x.type === 'health' && x.log.length) out.push('Уже делал: ' + x.log.join(', '));
@@ -195,7 +196,7 @@
     sec('Срочно и важно', x => x.type === 'task' && x.list === 'urgent');
     sec('Важно, не срочно', x => x.type === 'task' && x.list === 'important');
     sec('Отложено', x => x.type === 'task' && x.list === 'later');
-    sec('События', x => x.type === 'event'); sec('Здоровье', x => x.type === 'health');
+    sec('События', x => x.type === 'event'); sec('Здоровье: дела', x => x.type === 'health' && (x.hk || 'todo') === 'todo'); sec('Здоровье: записи', x => x.type === 'health' && x.hk === 'note'); sec('Здоровье: архив', x => x.type === 'health' && x.hk === 'past');
     sec('Заметки', x => x.type === 'note'); sec('Привычки', x => x.type === 'habit');
     return out.join('\n');
   }

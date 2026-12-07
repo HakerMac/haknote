@@ -7,7 +7,7 @@
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const I = {
-    today: '<path d="M4 14c5 0 11-.5 11-5a3.5 3.5 0 0 0-7 0c0 4.5 6 5 12 5"/><path d="M4 19h16"/>', task: '<path d="m4 7 2 2 3.5-4M4 16l2 2 3.5-4M13 7h7M13 16h7"/>',
+    today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>', task: '<path d="m4 7 2 2 3.5-4M4 16l2 2 3.5-4M13 7h7M13 16h7"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>', note: '<path d="M6 4h12v11l-5 5H6zM13 20v-5h5M9 8.5h6M9 12h4"/>',
     health: '<path d="M12 20S4 15.5 4 9.700C4 5 10 4 12 8c2-4 8-3 8 1.700C20 15.5 12 20 12 20Z"/>', find: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
     safe: '<path d="M12 3.5 5 6v5.5c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6zM9 12l2.200 2.200L15.200 10"/>', ok: '<path d="m4 12.5 5 5L20 6.5"/>'
@@ -22,7 +22,8 @@
   const byTime = (a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1;
   const byDate = (a, b) => ((a.date || '9999') + (a.time || '99')) < ((b.date || '9999') + (b.time || '99')) ? -1 : 1;
   const active = () => live('task').filter(x => !x.done && x.list !== 'later');
-  const cls = x => x.type === 'task' ? x.list : x.type;
+  const cls = x => x.type === 'task' ? x.list : x.type === 'health' && x.hk === 'past' ? 'later' : x.type;
+  const rec = x => x.type === 'health' && x.hk !== 'todo'; // запись о здоровье без дела
   function plan() {
     const t = today(), a = active(), h = live('health').filter(x => !x.done && x.date);
     return {
@@ -49,10 +50,10 @@
       if (x.body && !x.done) sub.push(esc(x.body.split('\n')[0].slice(0, 70)));
     }
     const late = o.noDate && x.type === 'task' && x.time && x.time < hm() && x.date === t;
-    const checked = x.done || o.done, mark = x.type === 'event' || o.proj ? '<i class="dot"></i>' : o.done && !x.done ? `<i class="dot"></i>` : knot(x, checked);
+    const checked = x.done || o.done, mark = x.type === 'event' || o.proj || rec(x) ? '<i class="dot"></i>' : o.done && !x.done ? `<i class="dot"></i>` : knot(x, checked);
     return `<div class="row ${k} ${checked ? 'done' : ''}">${mark}<button class="txt" data-act="${x.type === 'health' ? 'open' : 'edit'}" data-id="${esc(x.id)}" ${x.type === 'health' ? `aria-expanded="${openId === x.id}"` : ''}><b>${esc(x.title || 'Без названия')}</b>${sub.length ? `<small>${sub.join('<br>')}</small>` : ''}</button>${x.time && !checked ? `<span class="time ${late ? 'urgent' : ''}">${x.time}</span>` : ''}</div>` + (x.type === 'health' && openId === x.id ? more(x) : '');
   }
-  const more = x => `<div class="more"><p>${x.body ? esc(x.body) : '<span class="muted">Подробностей пока нет. Нажми «Изменить» и запиши, что сказал врач.</span>'}</p>${x.log.length ? `<p class="muted">Уже делал: ${x.log.slice(-6).reverse().map(d => esc(C.dateText(d, today()))).join('; ')}</p>` : ''}<div class="acts"><button class="btn" data-act="edit" data-id="${esc(x.id)}">Изменить</button>${x.date && !x.done ? `<button class="btn" data-act="tocal" data-id="${esc(x.id)}">${calState(x) === 'ok' ? 'Уже в Календаре' : 'В Календарь'}</button>` : ''}</div></div>`;
+  const more = x => `<div class="more"><p>${x.body ? esc(x.body) : `<span class="muted">Подробностей пока нет. Нажми «Изменить» и ${rec(x) ? 'запиши, что было и когда' : 'запиши, что сказал врач'}.</span>`}</p>${x.log.length ? `<p class="muted">Уже делал: ${x.log.slice(-6).reverse().map(d => esc(C.dateText(d, today()))).join('; ')}</p>` : ''}<div class="acts"><button class="btn" data-act="edit" data-id="${esc(x.id)}">Изменить</button>${rec(x) ? `<button class="btn" data-act="append" data-id="${esc(x.id)}">Дописать</button><button class="btn" data-act="arch" data-id="${esc(x.id)}">${x.hk === 'past' ? 'Вернуть из архива' : 'В архив'}</button>` : ''}${x.date && !x.done ? `<button class="btn" data-act="tocal" data-id="${esc(x.id)}">${calState(x) === 'ok' ? 'Уже в Календаре' : 'В Календарь'}</button>` : ''}</div></div>`;
   const calKey = x => [x.date, x.time || '', x.repeat || ''].join(' ');
   const calState = x => !x.inCal ? '' : x.inCal === calKey(x) || (x.repeat && x.type !== 'health' && x.inCal.slice(10) === calKey(x).slice(10)) ? 'ok' : 'old';
   function habitRow(x) {
@@ -116,8 +117,8 @@
       return head('Заметки') + (F.length ? `<div class="chips scroll note"><button class="chip ${folder ? '' : 'on'}" data-act="folder" data-f="">Все</button>${F.map(f => `<button class="chip ${f === folder ? 'on' : ''}" data-act="folder" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : '') + (q.map(noteRow).join('') || `<div class="empty"><b>Место для мыслей</b>Размышления, большие записи, списки. Сохраняется, пока пишешь.</div>`);
     },
     health() {
-      const a = live('health'), t = today(), L = a.filter(x => !x.done).sort(byDate), now = L.filter(x => x.date && C.addDays(x.date, -x.lead) <= t), next = L.filter(x => !now.includes(x)), D = a.filter(x => x.done).sort((x, y) => x.done < y.done ? 1 : -1);
-      return head('Здоровье') + (a.length ? `<div class="thread">${now.length ? sec('Пора', now.length, 'urgent') + now.map(x => row(x)).join('') : ''}${next.length ? sec('Впереди', '', 'health') + next.map(x => row(x)).join('') : ''}${D.length ? fold('hd', 'Сделано', D.length, D.map(x => row(x)).join('')) : ''}</div>` : `<div class="empty"><b>Анализы, врачи, обследования</b>Запиши, что сделать и через сколько. Например: «через 3 месяца сдать кровь». Зачем это нужно, будет видно сразу, а все слова врача откроются по нажатию.</div>`);
+      const a = live('health'), t = today(), R = a.filter(x => x.hk === 'note').sort((x, y) => x.title.localeCompare(y.title, 'ru')), O = a.filter(x => x.hk === 'past').sort((x, y) => y.updatedAt - x.updatedAt), L = a.filter(x => !rec(x) && !x.done).sort(byDate), now = L.filter(x => x.date && C.addDays(x.date, -x.lead) <= t), next = L.filter(x => !now.includes(x)), D = a.filter(x => !rec(x) && x.done).sort((x, y) => x.done < y.done ? 1 : -1);
+      return head('Здоровье') + (a.length ? `<div class="thread">${now.length ? sec('Пора', now.length, 'urgent') + now.map(x => row(x)).join('') : ''}${next.length ? sec('Впереди', '', 'health') + next.map(x => row(x)).join('') : ''}${R.length ? sec('Записи', R.length, 'note') + R.map(x => row(x)).join('') : ''}${D.length ? fold('hd', 'Сделано', D.length, D.map(x => row(x)).join('')) : ''}${O.length ? fold('ho', 'Архив', O.length, O.map(x => row(x)).join(''), 'later') : ''}</div>` : `<div class="empty"><b>Анализы, врачи, обследования</b>Запиши, что сделать и через сколько. Например: «через 3 месяца сдать кровь». Зачем это нужно, будет видно сразу, а все слова врача откроются по нажатию. Сюда же можно класть просто записи о здоровье и старую историю в архив.</div>`);
     }
   };
   const folders = () => [...new Set(live('note').map(x => x.folder).filter(Boolean))].sort();
@@ -161,7 +162,7 @@
   const bar = (h, b = 'Готово', act = 'close') => `<div class="bar"><h2>${h}</h2><button class="btn pri" data-act="${act}">${b}</button></div>`;
 
   // ---------- редактор ----------
-  function blank(type) { return { id: uid(), type, title: '', body: '', why: '', folder: type === 'note' ? folder : '', list: 'important', date: null, time: null, repeat: null, wake: null, lead: 7, log: [], done: null, pinned: false, createdAt: Date.now() }; }
+  function blank(type) { return { id: uid(), type, title: '', body: '', why: '', folder: type === 'note' ? folder : '', list: 'important', date: null, time: null, repeat: null, wake: null, lead: 7, hk: 'todo', log: [], done: null, pinned: false, createdAt: Date.now() }; }
   function edit(x, isNew) { E = { x: { ...x }, isNew, parse: isNew, touch: {}, dirty: false }; sheet(editor); if (isNew) $('#f-title')?.focus(); }
   const chip = (label, on, attrs) => `<button class="chip ${on ? 'on' : ''}" ${attrs}>${label}</button>`;
   const set = (k, v) => `data-act="set" data-k="${k}" data-v="${v ?? ''}"`;
@@ -169,8 +170,9 @@
     const x = E.x, t = today(), c = cls(x), n = x.type === 'note';
     let h = `<div class="bar">${E.isNew ? '<button class="plain" data-act="cancel">Отмена</button>' : `<button class="plain" data-act="del">Удалить</button>`}<button class="btn pri" data-act="save">Готово</button></div><div class="body ${c}">`;
     if (E.isNew) h += `<div class="chips" style="margin-bottom:6px">${Object.keys(NAME).map(k => `<button class="chip ${k === 'task' ? 'important' : k} ${x.type === k ? 'on' : ''}" ${set('type', k)}>${NAME[k]}</button>`).join('')}</div>`;
-    const ph = { task: 'Что сделать?', event: 'Что будет?', note: 'Заголовок', health: 'Например, сдать кровь через 3 месяца', habit: 'Что делать каждый день?' }[x.type];
+    const ph = { task: 'Что сделать?', event: 'Что будет?', note: 'Заголовок', health: x.hk === 'todo' ? 'Например, сдать кровь через 3 месяца' : x.hk === 'note' ? 'Например, овальное окно в сердце' : 'Например, вывих ноги', habit: 'Что делать каждый день?' }[x.type];
     h += `<textarea id="f-title" class="title" rows="1" data-f="title" placeholder="${ph}" aria-label="Название" enterkeyhint="done">${esc(x.title)}</textarea>`;
+    if (x.type === 'health') h += `<div class="chips" style="margin:4px 0 8px">${[['todo', 'Нужно сделать', 'health'], ['note', 'Просто запись', 'note'], ['past', 'Архив', 'later']].map(([k, l, c]) => `<button class="chip ${c} ${x.hk === k ? 'on' : ''}" ${set('hk', k)}>${l}</button>`).join('')}</div>`;
     if (E.isNew && !n && x.type !== 'habit') h += `<div class="guess" id="guess">${guess()}</div>`;
     if (n) {
       const F = folders();
@@ -179,17 +181,20 @@
       if (x.type === 'task') h += `<span class="lab">Куда</span><div class="chips">${[['urgent', 'Срочно и важно'], ['important', 'Важно, не срочно'], ['later', 'Отложить']].map(([k, l]) => `<button class="chip ${k} ${x.list === k ? 'on' : ''}" ${set('list', k)}>${l}</button>`).join('')}</div>`;
       if (x.type === 'task' && x.list === 'later') h += `<span class="lab">Когда напомнить об этом деле</span><div class="chips">${[['Через неделю', C.addDays(t, 7)], ['Через месяц', C.addMonths(t, 1)], ['Через 3 месяца', C.addMonths(t, 3)], ['Через полгода', C.addMonths(t, 6)], ['Без срока', null]].map(([l, d]) => chip(l, x.wake === d, set('wake', d))).join('')}</div>`;
       else {
-        if (x.type === 'health') h += `<label class="lab" for="f-why">Зачем и для кого</label><input id="f-why" class="line" data-f="why" value="${esc(x.why)}" placeholder="Коротко: проверить железо, терапевт">`;
+        if (x.type === 'health') h += `<label class="lab" for="f-why">${rec(x) ? 'Коротко' : 'Зачем и для кого'}</label><input id="f-why" class="line" data-f="why" value="${esc(x.why)}" placeholder="${rec(x) ? (x.hk === 'note' ? 'Наблюдаем, сейчас ничего не нужно' : 'Лето 2019, зажило') : 'Проверить железо, терапевт'}">`;
+        if (!rec(x)) {
         const Q = x.type === 'health' ? [['Через месяц', C.addMonths(t, 1)], ['3 месяца', C.addMonths(t, 3)], ['Полгода', C.addMonths(t, 6)], ['Год', C.addMonths(t, 12)]] : [['Сегодня', t], ['Завтра', C.addDays(t, 1)], ['Через неделю', C.addDays(t, 7)]];
         h += `<span class="lab">Когда</span><div class="chips">${Q.map(([l, d]) => chip(l, x.date === d, set('date', d))).join('')}${x.date ? chip('Убрать дату', false, set('date', '')) : ''}</div><div class="two"><label>Дата<input type="date" data-f="date" value="${x.date || ''}"></label><label>Время<input type="time" data-f="time" value="${x.time || ''}"></label></div><div class="two"><label>Повтор<select data-f="repeat"><option value="">Не повторять</option>${Object.entries(C.REP).map(([k, l]) => `<option value="${k}" ${x.repeat === k ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select></label>${x.type === 'health' ? `<label>Показать заранее<select data-f="lead">${[[0, 'В тот же день'], [3, 'За 3 дня'], [7, 'За неделю'], [14, 'За 2 недели'], [30, 'За месяц']].map(([k, l]) => `<option value="${k}" ${x.lead === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>`;
         if (x.type === 'health' && x.repeat) h += `<p class="muted" style="margin-top:8px">Следующий срок посчитается от дня, когда отметишь сделанным.</p>`;
+        }
       }
-      h += `<label class="lab" for="f-body">${x.type === 'health' ? 'Подробно: что сказал врач, как готовиться' : 'Подробности'}</label><textarea class="area" id="f-body" data-f="body" style="${x.type === 'health' ? 'min-height:220px' : ''}">${esc(x.body)}</textarea>`;
-      if (!(x.type === 'task' && x.list === 'later') && !x.done) { const s = calState(x); h += `<button class="btn wide" data-act="savecal">${s === 'ok' ? 'Уже в Календаре айфона' : 'Готово и добавить в Календарь айфона'}</button>`; if (s === 'old') h += `<p class="muted" style="margin-top:8px;color:var(--urgent)">Дата изменилась. Добавь заново и удали старое событие в Календаре.</p>`; }
+      h += `<label class="lab" for="f-body">${rec(x) ? 'Подробно: что делали и когда' : x.type === 'health' ? 'Подробно: что сказал врач, как готовиться' : 'Подробности'}</label><textarea class="area" id="f-body" data-f="body" style="${x.type === 'health' ? 'min-height:220px' : ''}">${esc(x.body)}</textarea>`;
+      if (rec(x)) h += `<button class="btn wide" data-act="stamp">Дописать с сегодняшней датой</button>`;
+      else if (!(x.type === 'task' && x.list === 'later') && !x.done) { const s = calState(x); h += `<button class="btn wide" data-act="savecal">${s === 'ok' ? 'Уже в Календаре айфона' : 'Готово и добавить в Календарь айфона'}</button>`; if (s === 'old') h += `<p class="muted" style="margin-top:8px;color:var(--urgent)">Дата изменилась. Добавь заново и удали старое событие в Календаре.</p>`; }
     } else h += `<p class="muted" style="margin-top:10px">Появится в «Сегодня». Отмечай каждый день, точки покажут последнюю неделю.</p>`;
     return h + '</div>';
   }
-  const parsed = () => E.isNew && E.parse && !['note', 'habit'].includes(E.x.type) && E.x.title.trim() ? C.parseQuick(E.x.title, new Date()) : null;
+  const parsed = () => E.isNew && E.parse && !['note', 'habit'].includes(E.x.type) && !rec(E.x) && E.x.title.trim() ? C.parseQuick(E.x.title, new Date()) : null;
   function guess() {
     const p = parsed(); if (!p || !p.found) return '';
     const t = [p.date && C.dateText(p.date, today()), p.time && 'в ' + p.time, p.repeat && C.REP[p.repeat], p.urgent && E.x.type === 'task' && 'срочное'].filter(Boolean).join(', ');
@@ -199,6 +204,7 @@
     const x = { ...e.x }, p = parsed.call(null);
     if (p) { x.title = p.title; for (const k of ['date', 'time', 'repeat']) if (!e.touch[k] && p[k]) x[k] = p[k]; if (p.urgent && !e.touch.list) x.list = 'urgent'; }
     x.title = x.title.trim(); x.folder = x.folder.trim();
+    if (rec(x)) { x.date = x.time = x.repeat = x.done = null; x.title = x.title && x.title[0].toUpperCase() + x.title.slice(1); }
     if (x.type === 'event' && !x.date) x.date = today();
     if (x.type === 'task' && x.list === 'later') { x.date = x.time = x.repeat = null; }
     if ((x.repeat || x.time) && !x.date && x.type !== 'note') x.date = today();
@@ -313,6 +319,12 @@
       const a = $('#f-body'), p = a.selectionStart, s = a.value, st = s.lastIndexOf('\n', p - 1) + 1, l = s.slice(st, p);
       const ins = l.trim() ? '\n☐ ' : '☐ '; a.setRangeText(ins, p, p, 'end'); E.x.body = a.value; autosave(); a.focus();
     },
+    stamp() {
+      const a = $('#f-body'), d = new Date(); a.value = (a.value.trimEnd() ? a.value.trimEnd() + '\n\n' : '') + `${d.getDate()} ${C.MON[d.getMonth()]} ${d.getFullYear()}: `;
+      E.x.body = a.value; autosave(); a.focus(); a.setSelectionRange(a.value.length, a.value.length); a.scrollIntoView({ block: 'center' });
+    },
+    append(b, x) { edit(x, false); A.stamp(); },
+    arch(b, x) { openId = null; change(x, { hk: x.hk === 'past' ? 'note' : 'past' }, x.hk === 'past' ? 'Вернул в записи' : 'В архиве'); },
     save() { commit(); }, close() { E ? commit() : close(); },
     cancel() { clearTimeout(at); const e = E, was = S.items.has(e.x.id); E = null; draft(); if (was) S.put({ ...S.items.get(e.x.id), deletedAt: Date.now() }); close(); if (hasText(e.x)) toast('Не сохранил', 'Вернуть', () => { if (was) S.put({ ...S.items.get(e.x.id), deletedAt: null }); E = e; sheet(editor); draft(); }); },
     del() { clearTimeout(at); const x = S.items.get(E.x.id), y = E.dirty ? finalize(E) : x; E = null; draft(); close(); change(y, { deletedAt: Date.now() }, 'В корзине'); },
