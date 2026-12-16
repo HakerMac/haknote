@@ -9,13 +9,13 @@
   const I = {
     today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>', task: '<path d="m4 7 2 2 3.5-4M4 16l2 2 3.5-4M13 7h7M13 16h7"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>', note: '<path d="M6 4h12v11l-5 5H6zM13 20v-5h5M9 8.5h6M9 12h4"/>',
-    health: '<path d="M12 20S4 15.5 4 9.700C4 5 10 4 12 8c2-4 8-3 8 1.700C20 15.5 12 20 12 20Z"/>', dir: '<path d="M3.5 18V6.5h6l2 2.5h9V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', habit: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/>', plus: '<path d="M12 6v12M6 12h12"/>', find: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    health: '<path d="M12 20S4 15.5 4 9.700C4 5 10 4 12 8c2-4 8-3 8 1.700C20 15.5 12 20 12 20Z"/>', dir: '<path d="M3.5 18V6.5h6l2 2.5h9V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', money: '<rect x="3.5" y="6.5" width="17" height="12" rx="3"/><path d="M3.5 10.5h17M7.5 15h3"/>', habit: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/>', plus: '<path d="M12 6v12M6 12h12"/>', find: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
     safe: '<path d="M12 3.5 5 6v5.5c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6zM9 12l2.200 2.200L15.200 10"/>', ok: '<path d="m4 12.5 5 5L20 6.5"/>'
   };
   const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-  const TABS = [['today', 'Сегодня'], ['task', 'Дела'], ['cal', 'Календарь'], ['note', 'Заметки'], ['health', 'Здоровье']];
-  const NAME = { task: 'Дело', event: 'Событие', note: 'Заметка', health: 'Здоровье', habit: 'Привычка' };
-  let seg = 'todo', dir = '', tab = 'today', month = today().slice(0, 7), day = today(), folder = '', openId = null, E = null, sheetFn = null, unfold = {};
+  const TABS = [['today', 'Сегодня'], ['task', 'Дела'], ['cal', 'Календарь'], ['note', 'Заметки'], ['health', 'Здоровье'], ['money', 'Деньги']];
+  const NAME = { task: 'Дело', event: 'Событие', note: 'Заметка', health: 'Здоровье', habit: 'Привычка', bill: 'Расход' };
+  let mseg = 'month', fmonth = C.ymd(new Date()).slice(0, 7), BF = null, billId = null, wfor = 'cal', seg = 'todo', dir = '', tab = 'today', month = today().slice(0, 7), day = today(), folder = '', openId = null, E = null, sheetFn = null, unfold = {};
 
   // ---------- выборки ----------
   const live = t => S.all().filter(x => x.type === t);
@@ -34,7 +34,7 @@
       health: h.filter(x => C.addDays(x.date, -x.lead) <= t && !(x.date === t && x.time)).sort(byDate),
       woke: live('task').filter(x => !x.done && x.list === 'later' && x.wake && x.wake <= t),
       habits: live('habit'), maybe: a.filter(x => !x.date && x.list === 'important'),
-      pins: live('note').filter(x => x.pinned), done: S.all().filter(x => (x.type === 'task' || x.type === 'health') && (x.done === t || x.log.includes(t)))
+      bills: dueSoon(), pins: live('note').filter(x => x.pinned), done: S.all().filter(x => (x.type === 'task' || x.type === 'health') && (x.done === t || x.log.includes(t)))
     };
   }
 
@@ -70,7 +70,7 @@
   // ---------- экраны ----------
   const V = {
     today() {
-      const t = today(), d = C.toD(t), P = plan(), n = P.over.length + P.timed.filter(x => x.type !== 'event').length + P.day.length + P.health.filter(x => x.date <= t).length, now = hm();
+      const t = today(), d = C.toD(t), P = plan(), n = P.over.length + P.timed.filter(x => x.type !== 'event').length + P.day.length + P.bills.length + P.health.filter(x => x.date <= t).length, now = hm();
       const next = P.timed.find(x => x.time >= now);
       let h = head(`${C.DOW[d.getDay()]}, ${d.getDate()} ${C.MON[d.getMonth()]}`, n ? `${n} ${C.plural(n, 'дело', 'дела', 'дел')} на сегодня${next ? `, ближайшее в ${next.time}` : ''}` : next ? `Ближайшее в ${next.time}` : 'На сегодня дел нет');
       if (S.err) h += `<div class="tip warn"><b>Запись не сохраняется</b><p>${esc(S.err)}</p><div class="acts"><button class="btn pri" data-act="safe">Сохранить копию</button></div></div>`;
@@ -81,7 +81,7 @@
       let tl = '', put = false; // дела со временем и отметка «сейчас»
       for (const x of P.timed) { if (!put && x.time > now) { tl += `<div class="now">сейчас ${now}</div>`; put = true; } tl += row(x, { noDate: 1, main: 1 }); }
       if (!put && P.timed.length) tl += `<div class="now">сейчас ${now}</div>`;
-      const b = grp('', 'Просрочено', P.over.length, P.over.map(x => row(x, { over: 1, main: 1 })).join(''), 'urgent') + grp('timed', 'По времени', '', tl) + grp('any', 'В любое время', '', [...P.allday, ...P.day].map(x => row(x, { noDate: 1, main: 1 })).join(''));
+      const b = grp('', 'Просрочено', P.over.length, P.over.map(x => row(x, { over: 1, main: 1 })).join(''), 'urgent') + grp('timed', 'По времени', '', tl) + grp('any', 'В любое время', '', [...P.allday, ...P.day].map(x => row(x, { noDate: 1, main: 1 })).join('') + P.bills.map(o => billRow(o.x, o.d, { main: 1 })).join(''));
       const box = (k, n, c, rows, ic = k) => rows ? `<section class="box ${k}"><h2>${svg(ic)}${n}<span>${c}</span></h2>${rows}</section>` : '';
       const side = box('important', 'Не срочно', P.maybe.length > 3 ? `3 из ${P.maybe.length}` : '', P.maybe.slice(0, 3).map(x => row(x)).join(''), 'clock')
         + box('later', 'Вернулось из отложенного', '', P.woke.map(x => row(x) + `<div class="acts" style="margin:0 0 10px"><button class="btn" data-act="take" data-id="${esc(x.id)}">Взять в дела</button><button class="btn" data-act="sleep" data-id="${esc(x.id)}">Ещё на месяц</button></div>`).join(''), 'clock')
@@ -101,18 +101,50 @@
     cal() {
       const [y, m] = month.split('-').map(Number), f = month + '-01', off = (C.toD(f).getDay() + 6) % 7, t = today();
       const src = S.all().filter(x => x.date && !x.done && x.type !== 'note' && x.type !== 'habit' && !(x.type === 'task' && x.list === 'later'));
-      const on = d => src.filter(x => C.occursOn(x, d)).sort(byTime);
+      const on = d => src.filter(x => C.occursOn(x, d) && !(x.type === 'bill' && x.stop && d > x.stop)).sort(byTime);
       let g = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(x => `<span>${x}</span>`).join('');
       const cells = Math.ceil((off + new Date(y, m, 0).getDate()) / 7) * 7;
       for (let i = 0; i < cells; i++) { const d = C.addDays(f, i - off), q = on(d), k = [...new Set(q.map(cls))].slice(0, 4); g += `<button data-act="day" data-d="${d}" class="${d.slice(0, 7) !== month ? 'out' : ''} ${d === t ? 'today' : ''} ${d === day ? 'sel' : ''}" aria-label="${+d.slice(8)} ${C.MON[+d.slice(5, 7) - 1]}, записей: ${q.length}"><u>${+d.slice(8)}</u><div>${k.map(c => `<i class="${c}"></i>`).join('')}</div></button>`; }
       const q = on(day), dd = C.toD(day);
-      return head('Календарь') + `<div class="mhead"><button data-act="pickmon" aria-label="Выбрать месяц и год: ${C.MONN[m - 1]} ${y}"><b>${C.MONN[m - 1]}</b> ${y}</button>${day !== t || month !== t.slice(0, 7) ? '<button class="now-btn" data-act="mon" data-n="0">Сегодня</button>' : '<span class="now-btn off">Сегодня</span>'}</div><div class="cal">${g}</div>${sec(`${C.DOW[dd.getDay()]}, ${dd.getDate()} ${C.MON[dd.getMonth()]}`)}` + (q.length ? `<div class="thread">${q.map(x => row(x, { main: 1, noDate: 1, proj: x.date !== day, over: x.type === 'task' && x.date < t && x.date === day })).join('')}</div>` : `<p class="empty">Пусто. Плюс добавит запись на этот день.</p>`);
+      return head('Календарь') + `<div class="mhead"><button data-act="pickmon" aria-label="Выбрать месяц и год: ${C.MONN[m - 1]} ${y}"><b>${C.MONN[m - 1]}</b> ${y}</button>${day !== t || month !== t.slice(0, 7) ? '<button class="now-btn" data-act="mon" data-n="0">Сегодня</button>' : '<span class="now-btn off">Сегодня</span>'}</div><div class="cal">${g}</div>${sec(`${C.DOW[dd.getDay()]}, ${dd.getDate()} ${C.MON[dd.getMonth()]}`)}` + (q.length ? `<div class="thread">${q.map(x => x.type === 'bill' ? billRow(x, day, { main: 1 }) : row(x, { main: 1, noDate: 1, proj: x.date !== day, over: x.type === 'task' && x.date < t && x.date === day })).join('')}</div>` : `<p class="empty">Пусто. Плюс добавит запись на этот день.</p>`);
     },
     note() {
       const all = live('note').sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updatedAt - a.updatedAt), F = folders();
       if (folder && !F.includes(folder)) folder = '';
       const q = all.filter(x => !folder || x.folder === folder);
       return head('Заметки') + (F.length ? `<div class="chips scroll note"><button class="chip ${folder ? '' : 'on'}" data-act="folder" data-f="">Все</button>${F.map(f => `<button class="chip ${f === folder ? 'on' : ''}" data-act="folder" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : '') + (q.map(noteRow).join('') || `<div class="empty"><b>Место для мыслей</b>Размышления, большие записи, списки. Сохраняется, пока пишешь.</div>`);
+    },
+    money() {
+      const t = today(), all = bills(), act = all.filter(x => !x.stop || x.stop > t), cur = fmonth === t.slice(0, 7);
+      const top = `<div class="seg" role="group" aria-label="Показ">${[['month', 'Этот месяц'], ['all', 'Все']].map(([k, l]) => `<button data-act="mseg" data-k="${k}" aria-pressed="${mseg === k}">${l}</button>`).join('')}</div>`;
+      if (!all.length) return head('Деньги', 'Постоянные расходы') + `<div class="empty"><b>Подписки, аренда, связь</b>Нажми плюс и добавь то, за что платишь регулярно. HakNote посчитает, сколько уходит в месяц и в год, и напомнит о списании.</div>`;
+      if (mseg === 'all') {
+        const eq = x => x.repeat === 'm1' ? x.amount : x.repeat === 'm12' ? x.amount / 12 : 0, rep = act.filter(x => x.repeat), mon = rep.reduce((s, x) => s + eq(x), 0);
+        const ms = [5, 4, 3, 2, 1, 0].map(i => { const ym = C.addMonths(t.slice(0, 8) + '01', -i).slice(0, 7); return { ym, v: monthOcc(ym).reduce((s, o) => s + o.amt, 0) }; }), mx = Math.max(1, ...ms.map(o => o.v));
+        let h = head('Все расходы', `${act.length} ${C.plural(act.length, 'постоянный', 'постоянных', 'постоянных')}`) + top + `<div class="tot"><div><b>${rub(mon)}</b><small>в месяц</small></div><div class="dimmed"><b>${rub(mon * 12)}</b><small>в год</small></div></div>`;
+        h += `<div class="bars" role="img" aria-label="Траты за полгода">${ms.map(o => `<div class="${o.ym === t.slice(0, 7) ? 'cur' : ''}"><span style="height:${Math.round(o.v / mx * 72)}px"></span>${C.MONS[+o.ym.slice(5) - 1]}</div>`).join('')}</div>`;
+        const cats = [...new Set(act.map(x => x.cat || 'Без категории'))].sort((a, b) => act.filter(x => (x.cat || 'Без категории') === b).reduce((s, x) => s + eq(x), 0) - act.filter(x => (x.cat || 'Без категории') === a).reduce((s, x) => s + eq(x), 0));
+        for (const c of cats) { const q = act.filter(x => (x.cat || 'Без категории') === c).sort((a, b) => b.amount - a.amount); h += `<h2 class="ghead" style="--c:${catColor(c)}"><i></i>${esc(c)}<span>${rub(q.reduce((s, x) => s + eq(x), 0))} в мес</span></h2>` + q.map(billLine).join(''); }
+        const old = all.filter(x => !act.includes(x));
+        if (old.length) h += fold('mold', 'Больше не плачу', old.length, old.map(billLine).join(''), 'later');
+        return h;
+      }
+      const [y, m] = fmonth.split('-').map(Number), occ = monthOcc(fmonth), paid = occ.filter(o => o.p), open = occ.filter(o => !o.p);
+      const sum = occ.reduce((s, o) => s + o.amt, 0), ps = paid.reduce((s, o) => s + o.amt, 0), pct = sum ? Math.round(ps / sum * 100) : 0;
+      let h = head('Деньги', 'Постоянные расходы') + top + `<div class="mhead"><button data-act="pickfm" aria-label="Выбрать месяц: ${C.MONN[m - 1]} ${y}"><b>${C.MONN[m - 1]}</b> ${y}</button>${cur ? '<span class="now-btn off">Сегодня</span>' : '<button class="now-btn" data-act="fnow">Сегодня</button>'}</div>`;
+      h += `<div class="hero"><b>${rub(ps)}</b><span>из ${rub(sum)}</span></div><div class="pbar" role="img" aria-label="Оплачено ${pct} процентов"><i style="flex:${pct};background:#A8DCA0"></i><i style="flex:${100 - pct};background:var(--up2)"></i></div><div class="pmeta"><span><b>Оплачено</b> ${paid.length} из ${occ.length}</span><span>Осталось ${rub(sum - ps)}</span></div>`;
+      let b = '';
+      if (cur) { const pm = C.addMonths(fmonth + '-01', -1).slice(0, 7), ov = bills().map(x => ({ x, d: dueIn(x, pm) })).filter(o => o.d && !payOf(o.x, o.d)); if (ov.length) b += sec('Просрочено', ov.length, 'urgent') + ov.map(o => billRow(o.x, o.d, { main: 1 })).join(''); }
+      const soonL = fmonth < t.slice(0, 7) ? open : cur ? open.filter(o => o.d <= C.addDays(t, 7)) : [], later = open.filter(o => !soonL.includes(o));
+      if (soonL.length) b += sec(cur ? 'Скоро' : 'Не отмечено', '', cur ? 'important' : 'urgent') + soonL.map(o => billRow(o.x, o.d, { main: 1 })).join('');
+      if (later.length) b += cur ? fold('mlater', 'Позже в месяце', `${later.length}, ${rub(later.reduce((s, o) => s + o.amt, 0))}`, later.map(o => billRow(o.x, o.d, { main: 1 })).join('')) : sec('Предстоит') + later.map(o => billRow(o.x, o.d, { main: 1 })).join('');
+      if (paid.length) b += fold('mpaid', `Оплачено в ${C.MON[m - 1].replace(/я$/, 'е').replace(/а$/, 'е').replace(/ь$/, 'е')}`.replace('Оплачено в мае', 'Оплачено в мае'), `${paid.length}, ${rub(ps)}`, paid.map(o => billRow(o.x, o.d, {})).join(''));
+      if (!occ.length) b += `<p class="empty">В этом месяце списаний нет.</p>`;
+      h += `<div class="thread plain-t">${b}</div>`;
+      const cs = {}; act.filter(x => x.repeat).forEach(x => { const c = x.cat || 'Без категории'; cs[c] = (cs[c] || 0) + (x.repeat === 'm12' ? x.amount / 12 : x.amount); });
+      const cl = Object.entries(cs).sort((a, b) => b[1] - a[1]), ct = cl.reduce((s, c) => s + c[1], 0);
+      if (ct) h += `<section class="mcard"><h2><span>Куда уходит</span><span>в месяц</span></h2><div class="pbar thick" role="img" aria-label="Доли категорий">${cl.map(([c, v]) => `<i style="flex:${v};background:${catColor(c)}"></i>`).join('')}</div><div class="leg">${cl.map(([c, v]) => `<span style="--c:${catColor(c)}"><i></i>${esc(c)} ${rub(v)}</span>`).join('')}</div></section>`;
+      return h;
     },
     health() {
       const a = live('health'), t = today(), L = a.filter(x => !rec(x) && !x.done).sort(byDate), now = L.filter(x => x.date && C.addDays(x.date, -x.lead) <= t), next = L.filter(x => !now.includes(x)), D = a.filter(x => !rec(x) && x.done).sort((x, y) => x.done < y.done ? 1 : -1);
@@ -155,6 +187,62 @@
   const spin = () => { for (const [id, v] of [['#w-m', pm], ['#w-y', py]]) { const w = $(id); w.scrollTop = v * 44; w.children[v]?.classList.add('on'); w.onscroll = () => { const i = Math.max(0, Math.min(w.children.length - 1, Math.round(w.scrollTop / 44))); if (id === '#w-m') pm = i; else py = i; w.querySelector('.on')?.classList.remove('on'); w.children[i].classList.add('on'); }; } };
   let dname = '', did = null;
   const dirSheet = () => { const d = did && S.items.get(did); return `<div class="bar"><h2>${d ? 'Папка' : 'Новая папка'}</h2><button class="btn pri" data-act="dirsave">Готово</button></div><div class="body"><input id="d-name" class="line" value="${esc(dname)}" placeholder="Например, Сердце" aria-label="Название папки" enterkeyhint="done">${d ? `<button class="btn wide" data-act="dirarch">${d.hk === 'past' ? 'Вернуть папку из архива' : 'Убрать папку в архив'}</button><button class="btn bad wide" data-act="dirdel">Удалить папку</button><p class="muted">Записи из папки не удалятся, они останутся без папки.</p>` : ''}</div>`; };
+  // ---------- деньги ----------
+  const bills = () => live('bill');
+  const rub = n => (Math.round(n * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '\u00a0₽';
+  const CC = { 'Жильё': '#EBC27E', 'Подписки': '#BFAEEC', 'Связь': '#8FBBEF', 'Здоровье': '#86D2AE', 'Транспорт': '#E8A5C4' }, EX = ['#F39A84', '#A8DCA0', '#7FC8C2', '#D9B48F'];
+  const catColor = c => CC[c] || (c && c !== 'Без категории' ? EX[[...c].reduce((s, ch) => s + ch.charCodeAt(0), 0) % EX.length] : '#7C9497');
+  const CATS = ['Жильё', 'Подписки', 'Связь', 'Здоровье', 'Транспорт'];
+  const payOf = (x, d) => x.pays.find(p => p.k === d);
+  function dueIn(x, ym) { // дата списания в месяце ym или null
+    const s = x.date; if (!s || ym < s.slice(0, 7)) return null;
+    let d; if (!x.repeat) d = s.slice(0, 7) === ym ? s : null;
+    else { const [y, m] = s.split('-').map(Number), [Y, M] = ym.split('-').map(Number), k = (Y - y) * 12 + M - m; d = k % (x.repeat === 'm12' ? 12 : 1) ? null : C.addMonths(s, k, x.rday || +s.slice(8)); }
+    if (d && x.createdAt && d < C.ymd(new Date(x.createdAt)).slice(0, 8) + '01' && !payOf(x, d)) return null; // до добавления не должен
+    return d && x.stop && d > x.stop ? null : d;
+  }
+  const amtAt = (x, d) => { const h = x.hist.find(h => h.at > d); return h ? h.from : x.amount; };
+  const monthOcc = ym => bills().map(x => { const d = dueIn(x, ym); if (!d) return null; const p = payOf(x, d); return { x, d, p, amt: p ? (p.skip ? 0 : p.a) : amtAt(x, d) }; }).filter(Boolean).sort((a, b) => a.d < b.d ? -1 : 1);
+  function nextDue(x) { const t = today(); for (let i = -2; i < 14; i++) { const d = dueIn(x, C.addMonths(t.slice(0, 8) + '01', i).slice(0, 7)); if (d && !payOf(x, d)) return d; } return null; }
+  function dueSoon() { // что показать в «Сегодня»
+    const t = today(), out = [];
+    for (const x of bills()) for (const i of [-1, 0, 1]) { const d = dueIn(x, C.addMonths(t.slice(0, 8) + '01', i).slice(0, 7)); if (d && !payOf(x, d) && C.addDays(d, -(x.lead ?? 1)) <= t) out.push({ x, d }); }
+    return out.sort((a, b) => a.d < b.d ? -1 : 1);
+  }
+  function billRow(x, d, o = {}) {
+    const t = today(), p = payOf(x, d), late = !p && d < t, per = x.repeat === 'm12' ? 'раз в год' : '';
+    const sub = p ? (p.skip ? 'пропущено' : 'оплачено ' + C.dateText(p.on, t)) : late ? `<em>просрочено, ${C.dateText(d, t)}</em>` : C.dateText(d, t) + (per ? ', ' + per : '');
+    return `<div class="row bill ${p ? 'done' : ''} ${o.main && !p ? 'main' : ''}" style="--k:${late ? 'var(--urgent)' : catColor(x.cat)}" data-sw="${p ? '' : 'r'}"><button class="knot" role="checkbox" aria-checked="${!!p}" aria-label="Оплачено: ${esc(x.title)}" data-act="pay" data-id="${esc(x.id)}" data-d="${d}">${svg('ok')}</button><button class="txt" data-act="bill" data-id="${esc(x.id)}" data-d="${d}"><b>${esc(x.title)}</b><small class="one">${sub}</small></button><span class="time amt">${rub(p ? (p.skip ? 0 : p.a) : amtAt(x, d))}</span></div>`;
+  }
+  function billLine(x) {
+    const s = +((x.date || '').slice(8)) || 1, sub = x.stop ? 'не плачу с ' + C.dateText(x.stop, today()) : x.repeat === 'm1' ? `каждое ${x.rday || s} число` : x.repeat === 'm12' ? `${+x.date.slice(8)} ${C.MON[+x.date.slice(5, 7) - 1]}, раз в год` : 'один раз, ' + C.dateText(x.date, today());
+    return `<button class="bl" data-act="bill" data-id="${esc(x.id)}"><div><b>${esc(x.title)}</b><small>${sub}</small></div><div class="r"><b>${rub(x.amount)}</b><small>${x.repeat === 'm1' ? 'в месяц' : x.repeat === 'm12' ? rub(x.amount / 12) + ' в месяц' : 'один раз'}</small></div></button>`;
+  }
+  function billForm() {
+    const x = BF.x, cats = [...new Set([...CATS, ...bills().map(b => b.cat).filter(Boolean)])];
+    return `<div class="bar"><button class="plain" data-act="${BF.isNew ? 'bfcancel' : 'bfdel'}">${BF.isNew ? 'Отмена' : 'Удалить'}</button><button class="btn pri" data-act="bfsave">Готово</button></div><div class="body">
+    <input id="b-title" class="title" data-bf="title" value="${esc(x.title)}" placeholder="Например, Яндекс Плюс" aria-label="Название" enterkeyhint="next" autocomplete="off">
+    <div class="amtin"><input id="b-amt" data-bf="amount" inputmode="decimal" value="${esc(x.amount)}" placeholder="0" aria-label="Сумма в рублях" autocomplete="off" style="width:${Math.max(1, String(x.amount).length) + .6}ch"><span>₽</span></div>
+    <div class="opts">${[['m1', 'Каждый месяц'], ['m12', 'Раз в год'], ['', 'Один раз']].map(([k, l]) => `<button class="${(x.repeat || '') === k ? 'on' : ''}" data-act="bfset" data-k="repeat" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="two"><label>${x.repeat ? 'Первое списание' : 'Дата'}<input type="date" data-bf="date" value="${x.date || ''}"></label><label>Показать в «Сегодня»<select data-bf="lead">${[[0, 'В день списания'], [1, 'За день'], [3, 'За 3 дня'], [7, 'За неделю']].map(([k, l]) => `<option value="${k}" ${x.lead === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <span class="lab">Категория</span><div class="chips">${cats.map(c => `<button class="chip ${x.cat === c ? 'on' : ''}" style="--k:${catColor(c)}" data-act="bfset" data-k="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <input class="line" style="margin-top:10px" data-bf="cat" value="${cats.includes(x.cat) ? '' : esc(x.cat)}" placeholder="Или своя категория" aria-label="Своя категория">
+    <label class="lab" for="b-body">Заметка</label><textarea id="b-body" class="area" style="min-height:90px" data-bf="body" placeholder="Например, с какой карты списывается">${esc(x.body)}</textarea></div>`;
+  }
+  function billSheet() {
+    const x = S.items.get(billId); if (!x) return bar('', 'Закрыть');
+    const t = today(), nd = x.stop ? null : nextDue(x), yr = t.slice(0, 4), ys = x.pays.filter(p => p.k.slice(0, 4) === yr && !p.skip).reduce((s, p) => s + p.a, 0);
+    const H = [...x.pays.map(p => ({ d: p.k, h: `<div class="hrow"><span>${longDate(p.k)}</span><span>${p.skip ? '<span class="muted">пропущено</span>' : rub(p.a)}</span></div>` })),
+      ...x.hist.map((h, i) => { const to = x.hist[i + 1]?.from ?? x.amount; return { d: h.at + 'z', h: `<div class="hrow chg"><span>С ${longDate(h.at)} ${to > h.from ? 'подорожала' : 'подешевела'}: было ${rub(h.from)}</span></div>` }; })].sort((a, b) => a.d < b.d ? 1 : -1);
+    return `<div class="bar"><button class="plain" data-act="close">Закрыть</button><button class="plain" data-act="bfedit" data-id="${esc(x.id)}">Изменить</button></div><div class="body">
+    <small style="color:${catColor(x.cat)};font-size:14px">${esc(x.cat || 'Без категории')}</small><h2 class="big">${esc(x.title)}</h2>
+    <div class="hero"><b>${rub(x.amount)}</b><span>${x.repeat === 'm1' ? 'в месяц' : x.repeat === 'm12' ? 'в год' : 'один раз'}</span></div>
+    <div class="stat"><div><small>${x.stop ? 'Больше не плачу' : 'Следующее списание'}</small><b>${x.stop ? 'с ' + C.dateText(x.stop, t) : nd ? C.dateText(nd, t) : 'нет'}</b></div><div><small>За ${yr} год</small><b>${rub(ys)}</b></div></div>
+    ${nd ? `<button class="btn wide paybtn" data-act="pay" data-id="${esc(x.id)}" data-d="${nd}">Отметить оплату${nd > t ? ', ' + C.dateText(nd, t) : ''}</button>` : ''}
+    ${x.body ? `<p class="muted" style="margin-top:12px;white-space:pre-wrap">${esc(x.body)}</p>` : ''}
+    ${sec('История', x.hist.length ? `цена менялась ${x.hist.length} ${C.plural(x.hist.length, 'раз', 'раза', 'раз')}` : '')}${H.map(o => o.h).join('') || '<p class="muted">Оплат пока нет.</p>'}
+    <div class="acts" style="margin-top:14px">${nd && x.repeat ? `<button class="btn" data-act="skip" data-id="${esc(x.id)}" data-d="${nd}">Пропустить ${x.repeat === 'm1' ? 'месяц' : 'год'}</button>` : ''}${nd ? `<button class="btn" data-act="tocal" data-id="${esc(x.id)}">В Календарь айфона</button>` : ''}${x.repeat ? `<button class="btn ${x.stop ? '' : 'bad'}" data-act="stop" data-id="${esc(x.id)}">${x.stop ? 'Снова плачу' : 'Больше не плачу'}</button>` : ''}</div></div>`;
+  }
   const folders = () => [...new Set(live('note').map(x => x.folder).filter(Boolean))].sort();
   function noteRow(x) {
     const L = x.body.split('\n').filter(s => s.trim()), T = x.title || L.shift() || (x.photos?.length ? 'Фото' : 'Без названия');
@@ -167,7 +255,7 @@
   }
   function badge() {
     if (!S.cfg.badge || !navigator.setAppBadge) return;
-    const P = plan(), n = P.over.length + P.timed.filter(x => x.type !== 'event').length + P.day.length + P.health.filter(x => x.date <= today()).length;
+    const P = plan(), n = P.over.length + P.timed.filter(x => x.type !== 'event').length + P.day.length + P.bills.length + P.health.filter(x => x.date <= today()).length;
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { });
   }
   let tt; function toast(msg, act, fn) {
@@ -202,7 +290,7 @@
   const set = (k, v) => `data-act="set" data-k="${k}" data-v="${v ?? ''}"`;
   const quick = () => E.isNew && !E.full && ['task', 'event', 'habit'].includes(E.x.type);
   const LISTS = [['urgent', 'Срочно и важно'], ['important', 'Важно, не срочно'], ['later', 'Отложить']];
-  const kinds = x => `<div class="kinds" role="group" aria-label="Что записать">${Object.keys(NAME).map(k => `<button aria-pressed="${x.type === k}" ${set('type', k)}>${NAME[k]}</button>`).join('')}</div>`;
+  const kinds = x => `<div class="kinds" role="group" aria-label="Что записать">${Object.keys(NAME).filter(k => k !== 'bill').map(k => `<button aria-pressed="${x.type === k}" ${set('type', k)}>${NAME[k]}</button>`).join('')}</div>`;
   function quickForm() { // одна строка и пара тихих кнопок, остальное под «Ещё»
     const x = E.x, t = today(), tm = C.addDays(t, 1), i = LISTS.findIndex(l => l[0] === x.list), day = x.date && x.date !== t && x.date !== tm;
     const b = (l, on, a) => `<button class="${on ? 'on' : ''}" ${a}>${l}</button>`;
@@ -299,7 +387,7 @@
   let q = ''; const results = () => {
     const s = q.trim().toLowerCase(); if (!s) return '<p class="muted">Ищет по всем делам, событиям, заметкам и здоровью.</p>';
     const r = S.all().filter(x => [x.title, x.body, x.why, x.folder].join(' ').toLowerCase().includes(s)).slice(0, 60);
-    return r.map(x => `<button class="nrow ${cls(x)}" style="border-color:var(--k)" data-act="edit" data-id="${esc(x.id)}"><b>${esc(x.title || x.body.slice(0, 60))}</b><p>${x.dir ? 'Папка' : NAME[x.type]}${x.done ? ', сделано' : x.date ? ', ' + C.dateText(x.date, today()) : ''}</p></button>`).join('') || '<p class="muted">Ничего не нашлось.</p>';
+    return r.map(x => `<button class="nrow ${cls(x)}" style="border-color:var(--k)" data-act="edit" data-id="${esc(x.id)}"><b>${esc(x.title || x.body.slice(0, 60))}</b><p>${x.dir ? 'Папка' : x.type === 'bill' ? 'Расход, ' + rub(x.amount) : NAME[x.type]}${x.done ? ', сделано' : x.date ? ', ' + C.dateText(x.date, today()) : ''}</p></button>`).join('') || '<p class="muted">Ничего не нашлось.</p>';
   };
   const find = () => bar('Поиск', 'Закрыть') + `<div class="body"><input id="q" class="line" style="margin-bottom:18px" type="search" placeholder="Слово или часть слова" aria-label="Поиск" value="${esc(q)}"><div id="res">${results()}</div></div>`;
 
@@ -371,10 +459,11 @@
   // ---------- действия ----------
   const A = {
     tab(b) { if (tab === b.dataset.t) scrollTo({ top: 0, behavior: 'smooth' }); tab = b.dataset.t; openId = null; dir = ''; render(); scrollTo(0, 0); },
-    add() { const x = blank(tab === 'note' || tab === 'health' ? tab : 'task'); if (tab === 'cal') x.date = day; edit(x, true); if (tab === 'cal') E.touch.date = 0; },
-    edit(b, x) { if (x?.dir) { tab = 'health'; seg = x.hk; dir = x.id; return close(); } if (x) edit(x, false); }, open(b, x) { openId = openId === x.id ? null : x.id; render(); },
+    add() { if (tab === 'money') { BF = { x: { ...blank('bill'), amount: '', repeat: 'm1', date: today(), lead: 1, cat: 'Подписки', pays: [], hist: [] }, isNew: true }; sheet(billForm); return $('#b-title').focus(); } const x = blank(tab === 'note' || tab === 'health' ? tab : 'task'); if (tab === 'cal') x.date = day; edit(x, true); if (tab === 'cal') E.touch.date = 0; },
+    edit(b, x) { if (x?.type === 'bill') return A.bill(b, x); if (x?.dir) { tab = 'health'; seg = x.hk; dir = x.id; return close(); } if (x) edit(x, false); }, open(b, x) { openId = openId === x.id ? null : x.id; render(); },
     done(b, x) {
       const t = today();
+      if (x.type === 'bill') return A.pay(b, x);
       if (x.type === 'habit') return change(x, { log: x.log.includes(t) ? x.log.filter(d => d !== t) : [...x.log, t] });
       if (x.done) return change(x, { done: null, log: x.log.filter(d => d !== x.done) }, 'Вернул в дела');
       b.closest('.row')?.classList.add('done');
@@ -388,9 +477,9 @@
     trash(b, x) { change(x, { deletedAt: Date.now() }, 'В корзине'); }, undel(b) { const x = S.items.get(b.dataset.id); S.put({ ...x, deletedAt: null }); refresh(); },
     day(b) { day = b.dataset.d; if (day.slice(0, 7) !== month) month = day.slice(0, 7); render(); },
     mon() { const was = month; day = today(); month = day.slice(0, 7); render(); if (was !== month) slide('.cal', was < month ? 1 : -1); },
-    pickmon() { pm = +month.slice(5) - 1; py = Math.max(0, Math.min(YN - 1, +month.slice(0, 4) - Y0)); sheet(monSheet, spin, 'low'); },
+    pickmon() { wfor = 'cal'; pm = +month.slice(5) - 1; py = Math.max(0, Math.min(YN - 1, +month.slice(0, 4) - Y0)); sheet(monSheet, spin, 'low'); },
     whl(b) { $('#' + b.dataset.w).scrollTo({ top: b.dataset.i * 44, behavior: 'smooth' }); }, nomon() { close(); },
-    setmon() { toMonth(`${Y0 + py}-${C.p2(pm + 1)}`); close(); },
+    setmon() { const m = `${Y0 + py}-${C.p2(pm + 1)}`; if (wfor === 'money') fmonth = m; else toMonth(m); close(); },
     folder(b) { folder = b.dataset.f; render(); },
     set(b) {
       const { k, v } = b.dataset; E.x[k] = k === 'pinned' ? !!v : k === 'in' ? v : v || null; E.touch[k] = 1;
@@ -403,6 +492,31 @@
     check() {
       const a = $('#f-body'), p = a.selectionStart, s = a.value, st = s.lastIndexOf('\n', p - 1) + 1, l = s.slice(st, p);
       const ins = l.trim() ? '\n☐ ' : '☐ '; a.setRangeText(ins, p, p, 'end'); E.x.body = a.value; autosave(); a.focus();
+    },
+    mseg(b) { mseg = b.dataset.k; render(); }, fnow() { fmonth = today().slice(0, 7); render(); },
+    pickfm() { wfor = 'money'; pm = +fmonth.slice(5) - 1; py = Math.max(0, Math.min(YN - 1, +fmonth.slice(0, 4) - Y0)); sheet(monSheet, spin, 'low'); },
+    bill(b, x) { billId = x.id; sheet(billSheet); },
+    pay(b, x) {
+      const d = b.dataset.d || nextDue(x); if (!d) return; const p = payOf(x, d);
+      if (p) return change(x, { pays: x.pays.filter(q => q.k !== d) }, 'Отметку снял');
+      const a = amtAt(x, d); b.closest('.row')?.classList.add('done');
+      setTimeout(() => change(S.items.get(x.id), { pays: [...x.pays, { k: d, a, on: today() }] }, 'Оплачено: ' + rub(a)), b.classList.contains('knot') ? 260 : 0);
+    },
+    skip(b, x) { change(x, { pays: [...x.pays, { k: b.dataset.d, a: 0, on: today(), skip: true }] }, 'Пропустил'); },
+    stop(b, x) { change(x, { stop: x.stop ? null : today() }, x.stop ? 'Снова в расходах' : 'Перенёс в «Больше не плачу»'); },
+    bfedit(b, x) { BF = { x: { ...x, amount: String(x.amount) }, isNew: false }; sheet(billForm); },
+    bfset(b) { const { k, v } = b.dataset; BF.x[k] = k === 'repeat' ? v || null : v; sheetFn(true); },
+    bfcancel() { BF = null; close(); },
+    bfdel() { const x = S.items.get(BF.x.id); BF = null; billId = null; close(); change(x, { deletedAt: Date.now() }, 'В корзине'); },
+    bfsave() {
+      const x = { ...BF.x }, a = parseFloat(String(x.amount).replace(/\s/g, '').replace(',', '.'));
+      x.title = x.title.trim(); x.cat = x.cat.trim();
+      if (!x.title) return $('#b-title').focus();
+      if (!(a >= 0)) { toast('Укажи сумму'); return $('#b-amt').focus(); }
+      x.amount = a; if (!x.date) x.date = today(); const o = S.items.get(x.id);
+      if (!o || o.date !== x.date || o.repeat !== x.repeat) x.rday = +x.date.slice(8);
+      if (o && o.amount !== a && o.pays.some(p => !p.skip)) x.hist = [...o.hist, { at: today(), from: o.amount }];
+      S.put(x); BF = null; close(); if (o) { billId = x.id; sheet(billSheet); } else toast('Добавил: ' + x.title);
     },
     seg(b) { seg = b.dataset.k; dir = ''; openId = null; render(); }, dir(b) { dir = b.dataset.id; openId = null; render(); scrollTo(0, 0); },
     newdir() { did = null; dname = ''; sheet(dirSheet); $('#d-name').focus(); }, diredit(b, x) { did = x.id; dname = x.title; sheet(dirSheet); },
@@ -454,7 +568,7 @@
     A[b.dataset.act](b, x);
   });
   document.addEventListener('input', e => {
-    const a = e.target; if (a.id === 'd-name') { dname = a.value; return; } if (a.id === 'q') { q = a.value; $('#res').innerHTML = results(); return; }
+    const a = e.target; if (a.dataset.bf && BF) { const f = a.dataset.bf; if (f === 'amount') a.style.width = Math.max(1, a.value.length) + .6 + 'ch'; BF.x[f] = f === 'lead' ? +a.value : f === 'date' ? a.value || null : a.value; return; } if (a.id === 'd-name') { dname = a.value; return; } if (a.id === 'q') { q = a.value; $('#res').innerHTML = results(); return; }
     const f = a.dataset.f; if (!f || !E || a.tagName === 'BUTTON') return;
     if (f === 'title' && a.value.includes('\n')) a.value = a.value.replace(/\n/g, ' ');
     E.x[f] = f === 'lead' ? +a.value : ['date', 'time', 'repeat', 'when'].includes(f) ? a.value || null : a.value;
@@ -476,6 +590,8 @@
     if (e.key === 'Escape' && sheetFn) return A.close();
     if (e.key !== 'Enter') return; const a = e.target;
     if (a.id === 'd-name') return A.dirsave();
+    if (a.id === 'b-title') { e.preventDefault(); return $('#b-amt').focus(); }
+    if (a.id === 'b-amt') { e.preventDefault(); return A.bfsave(); }
     if (a.id === 'f-title') { e.preventDefault(); E.x.type === 'note' ? $('#f-body').focus() : commit(); }
     else if (a.id === 'f-body' && E?.x.type === 'note' && !e.isComposing) { const p = a.selectionStart, s = a.value, st = s.lastIndexOf('\n', p - 1) + 1, l = s.slice(st, p); if (/^[☐☑] /.test(l)) { e.preventDefault(); l.trim().length > 1 ? a.setRangeText('\n☐ ', p, p, 'end') : a.setRangeText('', st, p, 'end'); E.x.body = a.value; autosave(); } }
   });

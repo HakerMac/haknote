@@ -17,7 +17,7 @@
   const DOW = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
   const DOWS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
   const REP = { d1: 'каждый день', wd: 'по будням', d7: 'каждую неделю', d14: 'раз в 2 недели', m1: 'каждый месяц', m3: 'раз в 3 месяца', m6: 'раз в полгода', m12: 'каждый год' };
-  const TYPES = ['task', 'event', 'note', 'health', 'habit'];
+  const TYPES = ['task', 'event', 'note', 'health', 'habit', 'bill'];
 
   function dateText(s, today) {
     const n = diff(s, today);
@@ -159,6 +159,14 @@
     o.photos = Array.isArray(x.photos) ? [...new Set(x.photos.filter(okPh))] : [];
     o.when = okDate(x.when); o.in = typeof x.in === 'string' ? x.in : ''; o.dir = !!x.dir;
     o.lead = Number.isFinite(x.lead) ? x.lead : 7;
+    if (o.type === 'bill') {
+      const num = v => Number.isFinite(+v) && +v >= 0 && v !== '' && v !== null;
+      o.amount = num(x.amount) ? +x.amount : 0; o.cat = String(x.cat || ''); o.stop = okDate(x.stop);
+      o.pays = Array.isArray(x.pays) ? x.pays.filter(p => p && okDate(p.k) && num(p.a)).map(p => ({ k: p.k, a: +p.a, on: okDate(p.on) || p.k, skip: !!p.skip })) : [];
+      o.hist = Array.isArray(x.hist) ? x.hist.filter(h => h && okDate(h.at) && num(h.from)).map(h => ({ at: h.at, from: +h.from })).sort((a, b) => a.at < b.at ? -1 : 1) : [];
+      if (o.repeat && o.repeat !== 'm1' && o.repeat !== 'm12') o.repeat = 'm1';
+      o.rday = Number.isInteger(x.rday) ? x.rday : null; o.lead = Number.isFinite(x.lead) ? x.lead : 1;
+    }
     return o;
   }
   // Слияние никогда не выбрасывает записи: для каждой побеждает более свежая версия.
@@ -189,6 +197,7 @@
         const w = [x.date, x.time, x.repeat && REP[x.repeat]].filter(Boolean).join(', ');
         if (w) out.push('Когда: ' + w);
         if (x.wake) out.push('Вернуться: ' + x.wake);
+        if (x.type === 'bill') out.push('Сумма: ' + x.amount + ' ₽' + (x.cat ? ', ' + x.cat : '') + (x.stop ? ', больше не плачу с ' + x.stop : '') + (x.pays.length ? '. Оплаты: ' + x.pays.map(p => p.k + (p.skip ? ' пропуск' : ' ' + p.a)).join('; ') : ''));
         if (x.why) out.push((x.hk === 'note' || x.hk === 'past' ? 'Коротко: ' : 'Зачем и для кого: ') + x.why);
         if (x.folder) out.push('Папка: ' + x.folder);
         if (dirs.has(x.in)) out.push('Папка: ' + dirs.get(x.in));
@@ -203,7 +212,7 @@
     sec('Важно, не срочно', x => x.type === 'task' && x.list === 'important');
     sec('Отложено', x => x.type === 'task' && x.list === 'later');
     sec('События', x => x.type === 'event'); sec('Здоровье: дела', x => x.type === 'health' && (x.hk || 'todo') === 'todo'); sec('Здоровье: записи', x => x.type === 'health' && x.hk === 'note'); sec('Здоровье: архив', x => x.type === 'health' && x.hk === 'past');
-    sec('Заметки', x => x.type === 'note'); sec('Привычки', x => x.type === 'habit');
+    sec('Постоянные расходы', x => x.type === 'bill'); sec('Заметки', x => x.type === 'note'); sec('Привычки', x => x.type === 'habit');
     return out.join('\n');
   }
 
