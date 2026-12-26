@@ -17,7 +17,7 @@
   const DOW = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
   const DOWS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
   const REP = { d1: 'каждый день', wd: 'по будням', d7: 'каждую неделю', d14: 'раз в 2 недели', m1: 'каждый месяц', m3: 'раз в 3 месяца', m6: 'раз в полгода', m12: 'каждый год' };
-  const TYPES = ['task', 'event', 'note', 'health', 'habit', 'bill'];
+  const TYPES = ['task', 'event', 'note', 'health', 'habit', 'bill', 'proj'];
 
   function dateText(s, today) {
     const n = diff(s, today);
@@ -159,6 +159,14 @@
     o.photos = Array.isArray(x.photos) ? [...new Set(x.photos.filter(okPh))] : [];
     o.when = okDate(x.when); o.in = typeof x.in === 'string' ? x.in : ''; o.dir = !!x.dir;
     o.lead = Number.isFinite(x.lead) ? x.lead : 7;
+    o.pin = !!x.pin; o.ord = Number.isFinite(x.ord) ? x.ord : null; o.proj = typeof x.proj === 'string' ? x.proj : '';
+    if (o.type === 'proj') {
+      const s = v => v == null ? '' : String(v), n = v => v !== '' && v != null && Number.isFinite(+v) ? +v : null, key = v => typeof v === 'string' && v ? v : Math.random().toString(36).slice(2, 10);
+      o.st = ['active', 'pause', 'idea', 'arch'].includes(x.st) ? x.st : 'active'; o.c = /^#[0-9A-Fa-f]{6}$/.test(x.c || '') ? x.c : '#BFAEEC';
+      o.links = Array.isArray(x.links) ? x.links.filter(l => l && typeof l === 'object').map(l => ({ k: key(l.k), name: s(l.name), url: /^https?:\/\//i.test(s(l.url)) ? s(l.url) : '', count: n(l.count), at: okDate(l.at) })) : [];
+      o.money = Array.isArray(x.money) ? x.money.filter(m => m && n(m.a) !== null).map(m => ({ k: key(m.k), a: +m.a, t: s(m.t), d: okDate(m.d) || '2000-01-01' })) : [];
+      o.thoughts = Array.isArray(x.thoughts) ? x.thoughts.filter(t => t && s(t.text).trim()).map(t => ({ k: key(t.k), text: s(t.text), d: okDate(t.d) || '2000-01-01' })) : [];
+    }
     if (o.type === 'bill') {
       const num = v => Number.isFinite(+v) && +v >= 0 && v !== '' && v !== null;
       o.amount = num(x.amount) ? +x.amount : 0; o.cat = String(x.cat || ''); o.stop = okDate(x.stop);
@@ -197,6 +205,12 @@
         const w = [x.date, x.time, x.repeat && REP[x.repeat]].filter(Boolean).join(', ');
         if (w) out.push('Когда: ' + w);
         if (x.wake) out.push('Вернуться: ' + x.wake);
+        if (x.type === 'proj') {
+          out.push('Состояние: ' + { active: 'в работе', pause: 'на паузе', idea: 'идея', arch: 'в архиве' }[x.st]);
+          x.links.forEach(l => out.push('Ссылка: ' + [l.name, l.url, l.count != null ? l.count : ''].filter(v => v !== '').join(', ')));
+          x.money.forEach(m => out.push('Деньги: ' + m.d + ', ' + (m.a > 0 ? '+' : '') + m.a + ' ₽' + (m.t ? ', ' + m.t : '')));
+          x.thoughts.forEach(t => out.push('Мысль от ' + t.d + ': ' + t.text));
+        }
         if (x.type === 'bill') out.push('Сумма: ' + x.amount + ' ₽' + (x.cat ? ', ' + x.cat : '') + (x.stop ? ', больше не плачу с ' + x.stop : '') + (x.pays.length ? '. Оплаты: ' + x.pays.map(p => p.k + (p.skip ? ' пропуск' : ' ' + p.a)).join('; ') : ''));
         if (x.why) out.push((x.hk === 'note' || x.hk === 'past' ? 'Коротко: ' : 'Зачем и для кого: ') + x.why);
         if (x.folder) out.push('Папка: ' + x.folder);
@@ -212,7 +226,7 @@
     sec('Важно, не срочно', x => x.type === 'task' && x.list === 'important');
     sec('Отложено', x => x.type === 'task' && x.list === 'later');
     sec('События', x => x.type === 'event'); sec('Здоровье: дела', x => x.type === 'health' && (x.hk || 'todo') === 'todo'); sec('Здоровье: записи', x => x.type === 'health' && x.hk === 'note'); sec('Здоровье: архив', x => x.type === 'health' && x.hk === 'past');
-    sec('Постоянные расходы', x => x.type === 'bill'); sec('Заметки', x => x.type === 'note'); sec('Привычки', x => x.type === 'habit');
+    sec('Постоянные расходы', x => x.type === 'bill'); sec('Проекты', x => x.type === 'proj'); sec('Заметки', x => x.type === 'note'); sec('Привычки', x => x.type === 'habit');
     return out.join('\n');
   }
 
